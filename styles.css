@@ -445,10 +445,16 @@ th {
 }
 
 .map-controls {
-  display: grid;
-  grid-template-columns: minmax(190px, 1.4fr) repeat(3, minmax(130px, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
   gap: 12px;
   margin-bottom: 12px;
+}
+
+.map-controls > label {
+  width: 100%;
+  max-width: 380px;
 }
 
 .button-row {
