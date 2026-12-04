@@ -53,6 +53,7 @@ let mapExpanded = false;
 let map = null;
 let clientRows = [];
 let reportRows = [];
+let dailyVisitRows = [];
 let clientAnalysisRows = [];
 
 const ALGER_CIRCONSCRIPTIONS = [
@@ -2001,6 +2002,7 @@ const els = {
     users: document.querySelector("#users-section"),
     map: document.querySelector("#map-section"),
     clients: document.querySelector("#clients-section"),
+    dailyVisits: document.querySelector("#daily-visits-section"),
     reports: document.querySelector("#reports-section"),
     zoning: document.querySelector("#zoning-section"),
     clientAnalysis: document.querySelector("#client-analysis-section"),
@@ -2045,6 +2047,12 @@ const els = {
   reportsDateFilter: document.querySelector("#reports-date-filter"),
   reportsTable: document.querySelector("#reports-table"),
   refreshReports: document.querySelector("#refresh-reports"),
+    // VISITES JOURNALIÈRES
+  dailyVisitsSummary: document.querySelector("#daily-visits-summary"),
+  dailyVisitsUserFilter: document.querySelector("#daily-visits-user-filter"),
+  dailyVisitsDateFilter: document.querySelector("#daily-visits-date-filter"),
+  dailyVisitsTable: document.querySelector("#daily-visits-table"),
+  refreshDailyVisits: document.querySelector("#refresh-daily-visits"),
   exportReports: document.querySelector("#export-reports"),
   // Zoning commercial
 refreshZoning: document.querySelector("#refresh-zoning"),
@@ -2158,6 +2166,10 @@ function setView(view) {
     users: ["Users list", "Creation, modification et suppression des comptes."],
     map: ["GPS location", "Suivi live et historique des positions."],
     clients: ["Clients pointes", "Total, filtre utilisateur et export Excel."],
+    dailyVisits: [
+      "Visites journalières",
+      "Consultation des visites clients par date et utilisateur."
+    ],
     reports: ["Rapports journaliers", "Lecture, filtre et export Excel des rapports."],
     zoning: [
       "Zoning commercial",
@@ -2178,6 +2190,9 @@ function setView(view) {
   }
   if (view === "clients") {
     loadAllClients();
+  }
+  if (view === "dailyVisits") {
+      loadDailyVisits();
   }
   if (view === "reports") {
     loadAllReports();
@@ -2224,6 +2239,7 @@ function startUsersListener() {
       renderMapClientUserFilter();
       renderClientsUserFilter();
       renderReportsUserFilter();
+      renderDailyVisitsUserFilter();
       if (selectedView === "map") {
         ensureMap();
         loadUserPinnedPlaces();
@@ -2248,6 +2264,7 @@ async function refreshUsersOnce() {
   renderMapClientUserFilter();
   renderClientsUserFilter();
   renderReportsUserFilter();
+  renderDailyVisitsUserFilter();
   if (selectedView === "clients") {
     await loadAllClients();
   }
@@ -2300,18 +2317,8 @@ function renderUsers() {
 }
 
 function renderMapUserSelect() {
-  const selected = els.mapUserSelect.value;
-  els.mapUserSelect.innerHTML = `<option value="">Select user</option>`;
-  users.forEach((user) => {
-    const option = document.createElement("option");
-    option.value = user.username ?? user.id;
-    option.textContent = `${user.Firstname ?? ""} ${user.Lastname ?? ""}`.trim() || option.value;
-    els.mapUserSelect.append(option);
-  });
-  if (users.some((user) => (user.username ?? user.id) === selected)) {
-    els.mapUserSelect.value = selected;
+    // Sélecteur de tracking supprimé.
   }
-}
 
 function renderMapClientUserFilter() {
   const selected = els.mapClientUserFilter.value;
@@ -2391,10 +2398,9 @@ function userLabel(user) {
   return fullName ? `${fullName} (${username})` : username;
 }
 
-async function loadAllClients() {
+  async function loadAllClients() {
   clientRows = [];
   renderClientsTable(true);
-
   try {
     const selectedUsername = els.clientsUserFilter.value;
     const usersToRead = users.filter((user) => {
@@ -2428,6 +2434,8 @@ async function loadAllClients() {
           type: String(data.type ?? "Non defini"),
           userLabel: creatorName || username,
           phone: String(data.phone ?? data.clientPhone ?? ""),
+          wilaya: String(data.wilaya ?? ""),
+          commune: String(data.commune ?? ""),
           latitude,
           longitude,
           createdAt,
@@ -2446,7 +2454,7 @@ async function loadAllClients() {
     renderClientsTable(false);
   } catch (error) {
     els.clientsSummary.textContent = "Erreur lecture clients";
-    els.clientsTable.innerHTML = `<tr><td colspan="7">Erreur Firebase : ${escapeHtml(error.message)}</td></tr>`;
+    els.clientsTable.innerHTML = `<tr><td colspan="9">Erreur Firebase : ${escapeHtml(error.message)}</td></tr>`;
   }
 }
 
@@ -2466,7 +2474,7 @@ function renderClientsTable(isLoading = false) {
   if (isLoading) {
     els.clientsSummary.textContent = "Chargement...";
     els.clientsTable.innerHTML =
-      `<tr><td colspan="7">Chargement des clients...</td></tr>`;
+      `<tr><td colspan="9">Chargement des clients...</td></tr>`;
     return;
   }
 
@@ -2495,13 +2503,13 @@ function renderClientsTable(isLoading = false) {
 
   if (!clientRows.length) {
     els.clientsTable.innerHTML =
-      `<tr><td colspan="7">Aucun client pointé.</td></tr>`;
+      `<tr><td colspan="9">Aucun client pointé.</td></tr>`;
     return;
   }
 
   if (!visibleClients.length) {
     els.clientsTable.innerHTML =
-      `<tr><td colspan="7">Aucun client ne correspond à votre recherche.</td></tr>`;
+      `<tr><td colspan="9">Aucun client ne correspond à votre recherche.</td></tr>`;
     return;
   }
 
@@ -2514,6 +2522,8 @@ function renderClientsTable(isLoading = false) {
       <td>${escapeHtml(client.type)}</td>
       <td>${escapeHtml(client.userLabel)}</td>
       <td>${escapeHtml(client.phone || "Non renseigné")}</td>
+      <td>${escapeHtml(client.wilaya || "Non renseigné")}</td>
+      <td>${escapeHtml(client.commune || "Non renseigné")}</td>
       <td>${client.latitude.toFixed(6)}</td>
       <td>${client.longitude.toFixed(6)}</td>
       <td>${escapeHtml(formatDateTime(client.createdAt))}</td>
@@ -2565,6 +2575,8 @@ function exportClientsToExcel() {
           ? `&#39;${escapeHtml(String(client.phone).trim())}`
           : "Non renseigné"}
       </td>
+      <td>${escapeHtml(client.wilaya || "Non renseigné")}</td>
+      <td>${escapeHtml(client.commune || "Non renseigné")}</td>
       <td>${client.latitude.toFixed(6)}</td>
       <td>${client.longitude.toFixed(6)}</td>
       <td>${escapeHtml(formatDateTime(client.createdAt))}</td>
@@ -2582,6 +2594,8 @@ function exportClientsToExcel() {
               <th>Type</th>
               <th>Utilisateur</th>
               <th>Téléphone client</th>
+              <th>Wilaya</th>
+              <th>Commune</th>
               <th>Latitude</th>
               <th>Longitude</th>
               <th>Date</th>
@@ -2629,6 +2643,30 @@ function renderReportsUserFilter() {
     els.reportsUserFilter.value = selected;
   }
 }
+
+function renderDailyVisitsUserFilter() {
+  const selected = els.dailyVisitsUserFilter.value;
+
+  els.dailyVisitsUserFilter.innerHTML =
+    `<option value="">Tous les utilisateurs</option>`;
+
+  users.forEach((user) => {
+    const username = user.username ?? user.id;
+
+    const option = document.createElement("option");
+    option.value = username;
+    option.textContent = userLabel(user);
+
+    els.dailyVisitsUserFilter.append(option);
+  });
+
+  if (selected && users.some(
+    user => (user.username ?? user.id) === selected
+  )) {
+    els.dailyVisitsUserFilter.value = selected;
+  }
+}
+
 
 // ================= GAMMES BON D'ACHAT =================
 
@@ -2796,6 +2834,165 @@ async function loadAllReports() {
     els.reportsSummary.textContent = "Erreur lecture rapports";
     els.reportsTable.innerHTML = `<tr><td colspan="13">Erreur Firebase : ${escapeHtml(error.message)}</td></tr>`;
   }
+}
+
+
+async function loadDailyVisits() {
+  dailyVisitRows = [];
+  renderDailyVisitsTable(true);
+
+  try {
+    if (!els.dailyVisitsDateFilter.value) {
+      els.dailyVisitsDateFilter.value = todayInputValue();
+    }
+
+    const selectedDate = els.dailyVisitsDateFilter.value;
+    const selectedUsername = els.dailyVisitsUserFilter.value;
+
+    const selectedUsers = selectedUsername
+      ? users.filter(u => (u.username ?? u.id) === selectedUsername)
+      : users;
+
+    const startDate = new Date(`${selectedDate}T00:00:00`);
+    const endDate = new Date(startDate);
+    endDate.setDate(endDate.getDate() + 1);
+
+    const results = await Promise.all(
+      selectedUsers.map(async (user) => {
+        const username = user.username ?? user.id;
+
+        const visitsRef = collection(
+          db,
+          "users",
+          username,
+          "client_visits"
+        );
+
+        const visitsQuery = query(
+          visitsRef,
+          where("visitedAt", ">=", startDate),
+          where("visitedAt", "<", endDate),
+          orderBy("visitedAt", "desc"),
+          limit(500)
+        );
+
+        const [visitsSnapshot, locationsSnapshot] = await Promise.all([
+          getDocs(visitsQuery),
+          getDocs(query(
+            collection(db, "users", username, "locations"),
+            limit(1000)
+          ))
+        ]);
+
+        const locationsMap = new Map();
+
+        locationsSnapshot.docs.forEach(doc => {
+          locationsMap.set(doc.id, doc.data());
+        });
+
+        return visitsSnapshot.docs.map(doc => {
+          const data = doc.data();
+
+          const visitedAt =
+            data.visitedAt?.toDate?.() ??
+            data.createdAt?.toDate?.() ??
+            null;
+
+          const client = locationsMap.get(data.clientId) ?? {};
+
+          return {
+            id: doc.id,
+
+            clientName: data.clientName ?? "",
+            clientType: data.clientType ?? "",
+
+            // Priorité aux informations enregistrées dans la visite
+            // Sinon récupération depuis la fiche du client
+            wilaya: data.wilaya ?? client.wilaya ?? client.wilayaName ?? "",
+            commune: data.commune ?? client.commune ?? client.communeName ?? "",
+
+            username: data.username ?? username,
+            visitedAt
+          };
+        });
+      })
+    );
+
+    dailyVisitRows = results.flat();
+
+    dailyVisitRows.sort((a, b) =>
+      (b.visitedAt?.getTime() ?? 0) -
+      (a.visitedAt?.getTime() ?? 0)
+    );
+
+    renderDailyVisitsTable(false);
+
+  } catch (error) {
+    console.error("Erreur chargement visites :", error);
+
+    els.dailyVisitsSummary.textContent = "Erreur de chargement";
+
+    els.dailyVisitsTable.innerHTML = `
+      <tr>
+        <td colspan="6">
+          Erreur Firebase : ${escapeHtml(error.message)}
+        </td>
+      </tr>
+    `;
+  }
+}
+
+function renderDailyVisitsTable(isLoading = false) {
+  els.dailyVisitsTable.innerHTML = "";
+
+  els.dailyVisitsSummary.textContent = isLoading
+    ? "Chargement des visites..."
+    : `${dailyVisitRows.length} visite(s) trouvée(s)`;
+
+  if (isLoading) {
+    els.dailyVisitsTable.innerHTML = `
+      <tr><td colspan="6">Chargement...</td></tr>
+    `;
+    return;
+  }
+
+  if (!dailyVisitRows.length) {
+    els.dailyVisitsTable.innerHTML = `
+      <tr>
+        <td colspan="6">Aucune visite pour cette sélection.</td>
+      </tr>
+    `;
+    return;
+  }
+
+  dailyVisitRows.forEach(visit => {
+    const date = visit.visitedAt;
+
+    const dateText = date
+      ? date.toLocaleDateString("fr-FR")
+      : "";
+
+    const timeText = date
+      ? date.toLocaleTimeString("fr-FR", {
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit"
+        })
+      : "";
+
+    const row = document.createElement("tr");
+
+    row.innerHTML = `
+      <td>${escapeHtml(visit.clientName)}</td>
+      <td>${escapeHtml(visit.clientType)}</td>
+      <td>${escapeHtml(visit.wilaya)}</td>
+      <td>${escapeHtml(visit.commune)}</td>
+      <td>${escapeHtml(dateText)}</td>
+      <td>${escapeHtml(timeText)}</td>
+    `;
+
+    els.dailyVisitsTable.appendChild(row);
+  });
 }
 
 function renderReportsTable(isLoading = false) {
@@ -3814,6 +4011,7 @@ function clearRouteLayers() {
 }
 
 function updateAnimationButton() {
+  if (!els.pauseRoute) return;
   const hasAnimation = animationPoints.length > 0 && animationIndex < animationPoints.length;
   els.pauseRoute.disabled = !hasAnimation;
   els.pauseRoute.innerHTML = `<span aria-hidden="true">${animationPaused ? "â–¶" : "â…¡"}</span>`;
@@ -4221,13 +4419,6 @@ els.refreshUsers.addEventListener("click", refreshUsersOnce);
 els.openUserModal.addEventListener("click", () => openUserModal());
 els.cancelUser.addEventListener("click", () => els.userModal.close());
 els.userForm.addEventListener("submit", saveUser);
-els.startTracking.addEventListener("click", startTracking);
-els.stopTracking.addEventListener("click", () => {
-  stopTracking();
-  showToast("Tracking stopped");
-});
-els.showRoute.addEventListener("click", showFilteredRoute);
-els.pauseRoute.addEventListener("click", toggleRouteAnimation);
 els.refreshClients.addEventListener("click", loadAllClients);
 els.exportClients.addEventListener("click", exportClientsToExcel);
 els.clientsUserFilter.addEventListener("change", loadAllClients);
@@ -4241,14 +4432,22 @@ els.refreshReports.addEventListener("click", loadAllReports);
 els.exportReports.addEventListener("click", () => exportReportsToExcel());
 els.reportsUserFilter.addEventListener("change", loadAllReports);
 els.reportsDateFilter.addEventListener("change", loadAllReports);
+// VISITES JOURNALIÈRES
+els.refreshDailyVisits.addEventListener("click", loadDailyVisits);
+
+els.dailyVisitsUserFilter.addEventListener(
+  "change",
+  loadDailyVisits
+);
+
+els.dailyVisitsDateFilter.addEventListener(
+  "change",
+  loadDailyVisits
+);
 els.fullscreenMap.addEventListener("click", () => {
   toggleMapFullscreen().catch((error) => showToast(`Full screen error: ${error.message}`));
 });
 document.addEventListener("fullscreenchange", updateFullscreenButton);
-els.mapUserSelect.addEventListener("change", () => {
-  stopTracking();
-  clearRouteLayers();
-});
 
 els.mapClientUserFilter.addEventListener("change", () => {
   loadUserPinnedPlaces();
@@ -4279,7 +4478,6 @@ els.saveZoningCommunes?.addEventListener("click", () => {
 els.saveZoningUsers?.addEventListener("click", () => {
   saveZoningUsers();
 });
-els.historyDate.value = todayInputValue();
 
 // Filtres commerciaux
 els.applyZoningFilters?.addEventListener("click", () => {
