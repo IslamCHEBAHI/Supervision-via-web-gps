@@ -106,7 +106,9 @@
           <button class="nav-button" data-view="clients">
             Clients pointés
           </button>
-
+          <button class="nav-button" data-view="dailyVisits">
+            Visites journalières
+          </button>
           <button class="nav-button" data-view="reports">
             Rapports journaliers
           </button>
@@ -234,18 +236,11 @@
         </section>
 
 
-        <!-- ================= GPS ================= -->
+        <!-- ================= GPS CLIENTS ================= -->
 
         <section id="map-section" class="view-section hidden">
 
           <div class="map-controls">
-
-            <label>
-              Choose a user
-              <select id="map-user-select">
-                <option value="">Select user</option>
-              </select>
-            </label>
 
             <label>
               Filtrer les clients par commercial
@@ -253,35 +248,6 @@
                 <option value="">Tous les commerciaux</option>
               </select>
             </label>
-
-            <label>
-              Date
-              <input id="history-date" type="date" />
-            </label>
-
-            <label>
-              Start
-              <input id="history-start" type="time" value="00:00" />
-            </label>
-
-            <label>
-              End
-              <input id="history-end" type="time" value="23:59" />
-            </label>
-
-            <div class="button-row">
-              <button id="start-tracking" class="success-button">
-                START
-              </button>
-
-              <button id="stop-tracking" class="danger-button">
-                STOP
-              </button>
-
-              <button id="show-route" class="secondary-button">
-                Show filtered route
-              </button>
-            </div>
 
           </div>
 
@@ -297,24 +263,14 @@
                 <span aria-hidden="true">⛶</span>
               </button>
 
-              <button id="pause-route"
-                      type="button"
-                      class="map-tool-button"
-                      title="Pause animation"
-                      aria-label="Pause animation"
-                      disabled>
-                <span aria-hidden="true">Ⅱ</span>
-              </button>
-
             </div>
 
             <div id="map"></div>
+
           </div>
 
         </section>
 
-
-        <!-- ================= CLIENTS ================= -->
 
         <section id="clients-section" class="view-section hidden">
 
@@ -369,6 +325,8 @@
                   <th>Type</th>
                   <th>Utilisateur</th>
                   <th>Téléphone client</th>
+                  <th>Wilaya</th>
+                  <th>Commune</th>
                   <th>Latitude</th>
                   <th>Longitude</th>
                   <th>Date</th>
@@ -380,6 +338,69 @@
           </div>
 
         </section>
+        <!-- ================= VISITES JOURNALIÈRES ================= -->
+
+        <section id="daily-visits-section" class="view-section hidden">
+
+          <div class="section-toolbar clients-toolbar">
+
+            <div>
+              <h2>Visites journalières</h2>
+              <p id="daily-visits-summary">0 visite</p>
+            </div>
+
+            <div class="clients-actions">
+
+              <label>
+                Utilisateur
+                <select id="daily-visits-user-filter">
+                  <option value="">Tous les utilisateurs</option>
+                </select>
+              </label>
+
+              <label>
+                Date
+                <input id="daily-visits-date-filter" type="date" />
+              </label>
+
+              <button id="refresh-daily-visits" class="secondary-button">
+                Actualiser
+              </button>
+
+            </div>
+
+          </div>
+
+          <div class="table-wrap">
+
+            <table>
+              <thead>
+                <tr>
+                  <th>Nom client</th>
+                  <th>Type</th>
+                  <th>Wilaya</th>
+                  <th>Commune</th>
+                  <th>Date</th>
+                  <th>Heure</th>
+                </tr>
+              </thead>
+
+              <tbody id="daily-visits-table">
+                <tr>
+                  <td colspan="6">
+                    Sélectionnez une date pour afficher les visites.
+                  </td>
+                </tr>
+              </tbody>
+
+            </table>
+
+          </div>
+
+        </section>
+
+        <!-- ================= RAPPORTS JOURNALIERS ================= -->
+
 
 
         <!-- ================= RAPPORTS JOURNALIERS ================= -->
